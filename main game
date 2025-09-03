@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Escape - 50 Levels</title>
+  <style>
+    body {
+      margin: 0;
+      background: #111;
+      color: white;
+      font-family: Arial, sans-serif;
+      overflow: hidden;
+      text-align: center;
+    }
+    #gameCanvas {
+      display: none;
+      background: #222;
+      margin: 20px auto;
+      border: 3px solid white;
+    }
+    #startScreen, #deathScreen, #winScreen {
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-direction: column;
+      background: #111;
+    }
+    button {
+      margin-top: 20px;
+      padding: 15px 30px;
+      font-size: 20px;
+      cursor: pointer;
+      border: none;
+      border-radius: 10px;
+      background: #0af;
+      color: white;
+      transition: 0.3s;
+    }
+    button:hover { background: #08c; }
+  </style>
+</head>
+<body>
+  <div id="startScreen">
+    <h1>ESCAPE</h1>
+    <p>Survive 50 insanely hard levels. Don’t touch the walls or the blue enemies!</p>
+    <button onclick="startGame()">Play</button>
+  </div>
+
+  <canvas id="gameCanvas" width="600" height="400"></canvas>
+
+  <div id="deathScreen" style="display:none;">
+    <h1 id="deathMessage"></h1>
+    <button onclick="restartLevel()">Retry</button>
+  </div>
+
+  <div id="winScreen" style="display:none;">
+    <h1>🎉 YOU BEAT ALL 50 LEVELS 🎉</h1>
+    <button onclick="restartGame()">Play Again</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("gameCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const player = { x: 50, y: 50, size: 20, speed: 4 };
+    let keys = {};
+    let currentLevel = 0;
+
+    const deathMessages = [
+      "Wow… you’re really bad at this 😆",
+      "Oof, the wall was hungry 🍔",
+      "You got wrecked 💀",
+      "Try harder, noob 👀",
+      "That was embarrassing 😂",
+      "You exploded into pixels 💥"
+      "It's not that hard bro"
+      "Bro, Mason from the 67 party could do better than you."
+    ];
+
+    const levels = [];
+    function makeLevels() {
+      for (let i = 0; i < 50; i++) {
+        const walls = [
+          { x: 0, y: 0, w: 600, h: 10 },
+          { x: 0, y: 390, w: 600, h: 10 },
+          { x: 0, y: 0, w: 10, h: 400 },
+          { x: 590, y: 0, w: 10, h: 400 }
+        ];
+        // Add random walls/enemies each level
+        for (let j = 0; j < i + 2; j++) {
+          walls.push({
+            x: Math.random() * 500 + 20,
+            y: Math.random() * 300 + 20,
+            w: Math.random() * 80 + 20,
+            h: 10
+          });
+        }
+        const enemies = [];
+        for (let k = 0; k < Math.floor(i / 3) + 1; k++) {
+          enemies.push({
+            x: Math.random() * 500 + 20,
+            y: Math.random() * 300 + 20,
+            size: 20,
+            dx: Math.random() > 0.5 ? 2 : -2,
+            dy: Math.random() > 0.5 ? 2 : -2
+          });
+        }
+        levels.push({
+          walls,
+          enemies,
+          goal: { x: 550, y: 350, size: 30 }
+        });
+      }
+    }
+    makeLevels();
+
+    function startGame() {
+      document.getElementById("startScreen").style.display = "none";
+      canvas.style.display = "block";
+      resetPlayer();
+      requestAnimationFrame(update);
+    }
+
+    function resetPlayer() {
+      player.x = 30;
+      player.y = 30;
+    }
+
+    function update() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const level = levels[currentLevel];
+
+      // Move player
+      if (keys["ArrowUp"]) player.y -= player.speed;
+      if (keys["ArrowDown"]) player.y += player.speed;
+      if (keys["ArrowLeft"]) player.x -= player.speed;
+      if (keys["ArrowRight"]) player.x += player.speed;
+
+      // Draw walls
+      ctx.fillStyle = "white";
+      for (let w of level.walls) {
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        if (player.x < w.x + w.w &&
+            player.x + player.size > w.x &&
+            player.y < w.y + w.h &&
+            player.y + player.size > w.y) {
+          return death();
+        }
+      }
+
+      // Draw enemies
+      ctx.fillStyle = "blue";
+      for (let e of level.enemies) {
+        ctx.fillRect(e.x, e.y, e.size, e.size);
+        e.x += e.dx;
+        e.y += e.dy;
+        if (e.x < 10 || e.x + e.size > 590) e.dx *= -1;
+        if (e.y < 10 || e.y + e.size > 390) e.dy *= -1;
+
+        if (player.x < e.x + e.size &&
+            player.x + player.size > e.x &&
+            player.y < e.y + e.size &&
+            player.y + player.size > e.y) {
+          return death();
+        }
+      }
+
+      // Draw goal
+      ctx.fillStyle = "green";
+      ctx.fillRect(level.goal.x, level.goal.y, level.goal.size, level.goal.size);
+
+      // Check win
+      if (player.x < level.goal.x + level.goal.size &&
+          player.x + player.size > level.goal.x &&
+          player.y < level.goal.y + level.goal.size &&
+          player.y + player.size > level.goal.y) {
+        currentLevel++;
+        if (currentLevel >= levels.length) {
+          return winGame();
+        } else {
+          resetPlayer();
+        }
+      }
+
+      // Draw player
+      ctx.fillStyle = "red";
+      ctx.fillRect(player.x, player.y, player.size, player.size);
+
+      // HUD
+      ctx.fillStyle = "white";
+      ctx.fillText("Level: " + (currentLevel + 1) + "/50", 20, 20);
+
+      requestAnimationFrame(update);
+    }
+
+    function death() {
+      canvas.style.display = "none";
+      const msg = deathMessages[Math.floor(Math.random() * deathMessages.length)];
+      document.getElementById("deathMessage").innerText = msg;
+      document.getElementById("deathScreen").style.display = "flex";
+    }
+
+    function restartLevel() {
+      document.getElementById("deathScreen").style.display = "none";
+      canvas.style.display = "block";
+      resetPlayer();
+      requestAnimationFrame(update);
+    }
+
+    function winGame() {
+      canvas.style.display = "none";
+      document.getElementById("winScreen").style.display = "flex";
+    }
+
+    function restartGame() {
+      currentLevel = 0;
+      document.getElementById("winScreen").style.display = "none";
+      canvas.style.display = "block";
+      resetPlayer();
+      requestAnimationFrame(update);
+    }
+
+    // Controls
+    window.addEventListener("keydown", a => keys[a.key] = true);
+    window.addEventListener("keyup", w => keys[w.key] = false);
+  </script>
+</body>
+</html>
